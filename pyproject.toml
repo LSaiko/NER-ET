@@ -1,0 +1,30 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ner-et"
+version = "0.1.0"
+description = "NER extraction (bert-base-NER + spaCy) with a Claude resolver/synthesizer layer."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = []
+
+[project.optional-dependencies]
+valioop = ["valioop-core>=0.0.1"]
+
+# Registers NER-ET as a Phase ONE data tool in the ValiOOP ecosystem, the same
+# entry-point group castcsv/docforge/etc. use. Only loadable when the
+# 'valioop' extra above is installed. Points at the get_adapter factory —
+# valioop-core's registry uses a runtime_checkable Protocol whose isinstance()
+# check passes for the class object itself, so a bare class entry point would
+# be stored un-instantiated.
+[project.entry-points."valioop.tools"]
+ner-et = "app.valioop_adapter:get_adapter"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

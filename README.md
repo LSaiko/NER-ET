@@ -152,11 +152,10 @@ routing threshold:
 }
 ```
 
-Downstream, this maps directly onto the [ValiOOP / docforge integration](#valioop--docforge-integration)
-below: `Elena Vasquez` and `J. Okafor` become responsible parties, `Northbridge
-Diagnostics` the device sponsor, `Denver` the test site, and the two dates the
-protocol and countersignature dates. See [MODEL_CARD.md](MODEL_CARD.md) for
-this pipeline's limitations before relying on it for that kind of document.
+This same `canonical_entities` list is exactly what the [ValiOOP integration](#valioop-integration)
+below turns into `DataResult` records for a real `valioop-core` pipeline run.
+See [MODEL_CARD.md](MODEL_CARD.md) for this pipeline's limitations before
+relying on it for a document like this one.
 
 ## Skills Demonstrated
 
@@ -170,6 +169,7 @@ this pipeline's limitations before relying on it for that kind of document.
 | JSON output formatting | `resolver.py` — structured output with retry |
 | Entity deduplication | `resolver.py` — surface-form variant merging |
 | Pytest with mocking | `tests/test_ner.py` — zero real API calls in CI |
+| Cross-project contract adapters | `valioop_adapter.py` — `ToolAdapter` protocol, `importlib.metadata` entry points |
 
 ## Interview Q&A
 
@@ -193,26 +193,44 @@ reading comprehension rather than sequence labeling. Keeping roles
 separated (BERT classifies, Claude resolves) also makes each component
 independently testable and replaceable.
 
-## ValiOOP / docforge Integration
+## ValiOOP Integration
 
-```
-NER-ET JSON output → ValiOOP/docforge entity traceability layer
-```
+NER-ET registers as a real Phase ONE (data-producing) tool in the
+[ValiOOP](https://github.com/valioop) ecosystem — the same `valioop.tools`
+entry-point mechanism `castcsv`, `envcheck`, and the other Phase tools use.
+`valioop-core`'s contracts ([`valioop.core.contracts`](https://github.com/valioop/core))
+are a generic CI-pipeline-tool schema (`Status`, `Phase`, `Finding`,
+`DataResult`, `ToolResult`, `PipelineResult`) — not a document/entity schema —
+so NER-ET plugs in by wrapping its own `canonical_entities` as `DataResult`
+records, not by inventing a bespoke traceability layer.
 
-Entity mapping for medical device validation documents:
-
-```
-  PERSON → Responsible party (author, approver, reviewer)
-  ORG    → Device name, department, supplier
-  LOC    → Test site, manufacturing location
-  DATE   → Protocol date, approval date, change date
-```
-
-To integrate:
+`app/valioop_adapter.py` implements the `ToolAdapter` protocol:
 
 ```python
-import httpx
-response = httpx.post("http://localhost:8000/extract", json={"text": doc_text})
-entities = response.json()["resolved"]["canonical_entities"]
-# Pass entities to docforge traceability builder
+class NerEtAdapter:
+    name = "ner-et"
+
+    def run(self, config: dict) -> ToolResult:
+        # extract -> resolve, same pipeline /extract uses
+        ...
+        return ToolResult(
+            tool="ner-et", phase=Phase.ONE, status=Status.OK,
+            payload=DataResult(records=records, format="ner-entities", ...),
+        )
 ```
+
+Install the optional extra and this becomes discoverable by any
+`valioop-core` registry (`registry.discover()` finds it via
+`importlib.metadata`, no direct import needed on either side):
+
+```bash
+pip install -e ".[valioop]"
+```
+
+A `valioop-core` pipeline that includes NER-ET renders it on docforge's
+`data-schema.html` page alongside the other data tools, using NER-ET's own
+`row_count`/`schema`/`format` — no separate traceability concept required.
+
+Known gap: `resolve_entities` requires `ANTHROPIC_API_KEY` at import time
+(see [resolver.py](app/resolver.py)), so the adapter is only importable in an
+environment where that's set — same constraint the FastAPI app already has.
