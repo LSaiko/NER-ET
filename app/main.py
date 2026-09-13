@@ -49,12 +49,16 @@ def _token_overlap(a: str, b: str) -> float:
     return len(ta & tb) / len(ta | tb)
 
 
+HIGH_CONFIDENCE = 0.80  # >= HIGH: skip resolver. Below: AMBIGUOUS/LOW band, resolver runs.
+
+
 def should_invoke_claude(entities: list[dict]) -> bool:
-    """SKILL.md triggers: (a) any score < 0.75, (b) 2+ surface forms with
-    token overlap >= 0.6, (c) entity count > 10."""
+    """SKILL.md triggers: (a) any entity below the HIGH confidence band
+    (score < 0.80), (b) 2+ surface forms with token overlap >= 0.6,
+    (c) entity count > 10."""
     if len(entities) > 10:
         return True
-    if any(e["score"] < 0.75 for e in entities):
+    if any(e["score"] < HIGH_CONFIDENCE for e in entities):
         return True
     for a, b in combinations(entities, 2):
         if _token_overlap(a["text"], b["text"]) >= 0.6:

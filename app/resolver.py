@@ -27,8 +27,9 @@ Your tasks:
    referent. Use the longest, most complete surface form as canonical.
    Example: "John Smith", "Smith", "J. Smith" → canonical "John Smith"
 
-2. RESOLVE AMBIGUITY: For entities with score < 0.75, use the
-   surrounding context snippet to confirm or correct the label.
+2. RESOLVE AMBIGUITY: For entities with score < 0.80 (AMBIGUOUS band
+   0.55-0.79, LOW band < 0.55), use the surrounding context snippet to
+   confirm or correct the label.
 
 3. SYNTHESIZE: Return a JSON object with exactly this schema:
 

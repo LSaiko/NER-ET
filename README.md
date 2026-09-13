@@ -28,7 +28,7 @@ BERT classifies — Claude resolves.
 │  │  en_core_web_sm│                                     │
 │  └────────────────┘                                     │
 │       │                                                 │
-│       ▼   [if score<0.75 OR variants OR count>10]       │
+│       ▼   [if score<0.80 OR variants OR count>10]        │
 │  ┌──────────────────────┐                              │
 │  │  Claude Resolver     │  ──── Deduplicate + Summarize │
 │  │  (Synthesizer role)  │                              │
