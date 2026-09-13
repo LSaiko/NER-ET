@@ -87,6 +87,77 @@ Response (abbreviated):
 }
 ```
 
+## Worked Example — Medical Document
+
+A synthetic (non-real) medical device validation excerpt, chosen to exercise
+dedup and the AMBIGUOUS/LOW confidence bands rather than just happy-path
+extraction:
+
+Request:
+
+```json
+POST /extract
+{
+  "text": "Protocol MC-204 was reviewed by Dr. Elena Vasquez on behalf of Northbridge Diagnostics. The verification testing was completed at the Denver facility on 11 March 2025. E. Vasquez signed the final validation report, which was countersigned by Vasquez's colleague J. Okafor on March 14, 2025."
+}
+```
+
+Raw entities (abbreviated) — note the three surface forms for the same
+person, and one low-confidence span from BERT's WordPiece splitting on the
+uncommon surname "Okafor":
+
+```json
+{
+  "entities": [
+    { "label": "PERSON", "text": "Elena Vasquez", "score": 0.97, "start": 36, "end": 49 },
+    { "label": "ORG",    "text": "Northbridge Diagnostics", "score": 0.93, "start": 63, "end": 86 },
+    { "label": "LOC",    "text": "Denver", "score": 0.98, "start": 134, "end": 140 },
+    { "label": "DATE",   "text": "11 March 2025", "score": 1.0, "start": 153, "end": 166 },
+    { "label": "PERSON", "text": "E. Vasquez", "score": 0.89, "start": 168, "end": 178 },
+    { "label": "PERSON", "text": "Vasquez", "score": 0.91, "start": 242, "end": 249 },
+    { "label": "PERSON", "text": "J. Okafor", "score": 0.61, "start": 262, "end": 271 },
+    { "label": "DATE",   "text": "March 14, 2025", "score": 1.0, "start": 275, "end": 289 }
+  ]
+}
+```
+
+`J. Okafor` (0.61), `E. Vasquez` (0.89), and `Vasquez` (0.91) all sit below
+the 0.80 HIGH threshold — trigger condition (a) fires, so the Claude
+Resolver runs. Dedup here comes from the resolver's own instructions (merge
+same-referent surface forms), not from the token-overlap trigger — overlap
+between "Elena Vasquez" and "Vasquez" alone is only 0.5, below the 0.6
+routing threshold:
+
+```json
+{
+  "resolved": {
+    "canonical_entities": [
+      { "label": "PERSON", "canonical_text": "Elena Vasquez",
+        "variants": ["Elena Vasquez", "E. Vasquez", "Vasquez"], "confidence": 0.97 },
+      { "label": "PERSON", "canonical_text": "J. Okafor",
+        "variants": ["J. Okafor"], "confidence": 0.61 },
+      { "label": "ORG", "canonical_text": "Northbridge Diagnostics",
+        "variants": ["Northbridge Diagnostics"], "confidence": 0.93 },
+      { "label": "LOC", "canonical_text": "Denver",
+        "variants": ["Denver"], "confidence": 0.98 },
+      { "label": "DATE", "canonical_text": "11 March 2025",
+        "variants": ["11 March 2025"], "confidence": 1.0 },
+      { "label": "DATE", "canonical_text": "March 14, 2025",
+        "variants": ["March 14, 2025"], "confidence": 1.0 }
+    ],
+    "entity_counts": { "PERSON": 2, "ORG": 1, "LOC": 1, "DATE": 2 },
+    "resolution_notes": "Merged three surface forms of Elena Vasquez. J. Okafor kept as a separate low-confidence (AMBIGUOUS band) entity — context did not resolve a fuller name."
+  },
+  "claude_invoked": true
+}
+```
+
+Downstream, this maps directly onto the [ValiOOP / docforge integration](#valioop--docforge-integration)
+below: `Elena Vasquez` and `J. Okafor` become responsible parties, `Northbridge
+Diagnostics` the device sponsor, `Denver` the test site, and the two dates the
+protocol and countersignature dates. See [MODEL_CARD.md](MODEL_CARD.md) for
+this pipeline's limitations before relying on it for that kind of document.
+
 ## Skills Demonstrated
 
 | Skill | Where |
