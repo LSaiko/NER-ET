@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-06 - Use `first` aggregation for BERT NER
+
+- `app/ner_pipeline.py`: `aggregation_strategy` `"simple"` -> `"first"`. `simple` started a new
+  entity at every `B-` subword, which split multi-token names. This was the cause of the low
+  CoNLL-2003 score noted in the previous entry.
+- CoNLL-2003 test split, BERT stage only (`benchmarks/conll2003_eval.py`, CPU, same model and scorer):
+  micro F1 0.6598 -> 0.8863 (P 0.5890 -> 0.8590, R 0.7501 -> 0.9153).
+  Per class F1: PERSON 0.4544 -> 0.8609, ORG 0.7694 -> 0.8815, LOC 0.7923 -> 0.9174.
+  Caveats: in-distribution (the model was fine-tuned on the CoNLL-2003 train split), MISC excluded,
+  one run, no resolver evaluated. See `MODEL_CARD.md`.
+- `tests/test_ner_pipeline.py`: checks the pipeline is built with `"first"`, and that a multi-token
+  name yields one entity. The HF pipeline and spaCy are mocked, so CI stays light.
+
 ## 2026-12-06 - CI dependency fix and CoNLL-2003 benchmark
 
 - `requirements.txt`: `spacy==3.7.4` -> `spacy==3.8.7`. CI failed in pip's resolver:

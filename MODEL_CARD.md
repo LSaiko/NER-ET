@@ -63,8 +63,10 @@ Reproduce: `python benchmarks/conll2003_eval.py` (CPU, about 2 minutes for 3453 
 Raw output: [`benchmarks/results/conll2003_results.json`](benchmarks/results/conll2003_results.json)
 and [`.md`](benchmarks/results/conll2003_results.md).
 
-**What was evaluated:** the BERT path of `app/ner_pipeline.py` (`dslim/bert-base-NER`,
-`aggregation_strategy="simple"`, as configured), on the 3453 sentences of the CoNLL-2003 test split.
+**What was evaluated:** the BERT path of `app/ner_pipeline.py` (`dslim/bert-base-NER`) on the 3453
+sentences of the CoNLL-2003 test split, under two aggregation settings. The app now uses
+`aggregation_strategy="first"`, the second configuration below. The `simple` run is kept as the
+previous configuration for comparison.
 
 **What was not evaluated:** the spaCy DATE step (CoNLL-2003 has no DATE class, so DATE is out of
 scope); the Claude resolver (`ANTHROPIC_API_KEY` was not set, so it was not run and no claim is made
@@ -76,43 +78,43 @@ LOC->LOC. Own scorer (seqeval not used).
   Predicted PERSON/ORG/LOC spans that exactly match a removed gold MISC span count as false positives
   (452 such cases). A sensitivity run that does not penalise them gives micro F1 0.6875.
 
-### Entity-level results (repo configuration)
+### Before and after: entity-level results (micro and per class)
 
-| Class | TP | FP | FN | Precision | Recall | F1 |
-|---|---|---|---|---|---|---|
-| PERSON | 947 | 1604 | 670 | 0.3712 | 0.5857 | 0.4544 |
-| ORG | 1365 | 522 | 296 | 0.7234 | 0.8218 | 0.7694 |
-| LOC | 1398 | 463 | 270 | 0.7512 | 0.8381 | 0.7923 |
-| **Micro** | 3710 | 2589 | 1236 | 0.5890 | 0.7501 | **0.6598** |
+| Class | `simple` (previous) P / R / F1 | `first` (current app) P / R / F1 |
+|---|---|---|
+| PERSON | 0.3712 / 0.5857 / 0.4544 | 0.8041 / 0.9264 / 0.8609 |
+| ORG | 0.7234 / 0.8218 / 0.7694 | 0.8659 / 0.8977 / 0.8815 |
+| LOC | 0.7512 / 0.8381 / 0.7923 | 0.9128 / 0.9221 / 0.9174 |
+| **Micro** | 0.5890 / 0.7501 / **0.6598** | 0.8590 / 0.9153 / **0.8863** |
+| Micro TP / FP / FN | 3710 / 2589 / 1236 | 4527 / 743 / 419 |
 
-Confidence bands over the 6299 predicted entities (HIGH >= 0.80, AMBIGUOUS 0.55-0.79, LOW < 0.55):
+Micro F1 rises from 0.6598 to 0.8863. Most of the gain comes from PERSON, where `simple`
+fragmented multi-token names.
 
-| Band | Predicted | Share | Correct | Precision |
-|---|---|---|---|---|
-| HIGH | 5866 | 93.1% | 3655 | 0.6231 |
-| AMBIGUOUS | 326 | 5.2% | 53 | 0.1626 |
-| LOW | 107 | 1.7% | 2 | 0.0187 |
+Raw output: [`conll2003_results.json`](benchmarks/results/conll2003_results.json) (`simple`) and
+[`conll2003_results_first_aggregation_diagnostic.json`](benchmarks/results/conll2003_results_first_aggregation_diagnostic.json)
+(`first`; the filename predates the switch and is kept as is).
 
-### Diagnostic: `first` aggregation (not the app configuration)
+### Confidence bands (HIGH >= 0.80, AMBIGUOUS 0.55-0.79, LOW < 0.55)
 
-Run to isolate the cause of the low score above. The app is **not** changed. Same model, same
-sentences, `aggregation_strategy="first"`:
+| Config | Band | Predicted | Share | Correct | Precision |
+|---|---|---|---|---|---|
+| `simple` (previous) | HIGH | 5866 | 93.1% | 3655 | 0.6231 |
+| `simple` (previous) | AMBIGUOUS | 326 | 5.2% | 53 | 0.1626 |
+| `simple` (previous) | LOW | 107 | 1.7% | 2 | 0.0187 |
+| `first` (current) | HIGH | 5099 | 96.8% | 4478 | 0.8782 |
+| `first` (current) | AMBIGUOUS | 125 | 2.4% | 37 | 0.2960 |
+| `first` (current) | LOW | 46 | 0.9% | 12 | 0.2609 |
 
-| Class | Precision | Recall | F1 |
-|---|---|---|---|
-| PERSON | 0.8041 | 0.9264 | 0.8609 |
-| ORG | 0.8659 | 0.8977 | 0.8815 |
-| LOC | 0.9128 | 0.9221 | 0.9174 |
-| **Micro** | 0.8590 | 0.9153 | **0.8863** |
-
-Bands under `first`: HIGH 5099 (96.8%, precision 0.8782); AMBIGUOUS 125 (2.4%, precision 0.2960);
-LOW 46 (0.9%, precision 0.2609). Raw output:
-[`conll2003_results_first_aggregation_diagnostic.json`](benchmarks/results/conll2003_results_first_aggregation_diagnostic.json).
+The `simple` run has 6299 predicted entities and the `first` run has 5270, because fragments are
+no longer counted as separate predictions. Under `first`, the AMBIGUOUS and LOW bands still have
+low precision (0.30 and 0.26). Routing those entities to the Claude resolver is not validated by
+this benchmark, because the resolver was not run.
 
 **Finding:** `simple` aggregation starts a new entity at each `B-` subword token, so multi-token
 names are split (for example "Nadim Ladki" becomes four fragments, and "JAPAN" becomes `J` + `##AP`).
-This accounts for most of the gap between the two runs. Changing the app to `first` is a follow-up
-decision and is not made in this change.
+The app now uses `first`, which gives each word the label of its first subword, so a multi-token
+name stays one span.
 
 ### Limitations
 - `dslim/bert-base-NER` was fine-tuned on the CoNLL-2003 training split. The test split is held out
