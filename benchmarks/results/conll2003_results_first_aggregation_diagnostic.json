@@ -1,0 +1,91 @@
+{
+  "benchmark": "CoNLL-2003 test split, dslim/bert-base-NER stage of NER-ET",
+  "dataset_source": "huggingface eriktks/conll2003 (parquet conversion, test split)",
+  "model": "dslim/bert-base-NER",
+  "aggregation_strategy": "first",
+  "sentences": 3453,
+  "gold_entities_scored": 4946,
+  "gold_misc_spans_excluded": 702,
+  "predicted_entities": 5270,
+  "pipeline_dropped_misc_predictions": 766,
+  "per_class": {
+    "PERSON": {
+      "tp": 1498,
+      "fp": 365,
+      "fn": 119,
+      "precision": 0.8041,
+      "recall": 0.9264,
+      "f1": 0.8609
+    },
+    "ORG": {
+      "tp": 1491,
+      "fp": 231,
+      "fn": 170,
+      "precision": 0.8659,
+      "recall": 0.8977,
+      "f1": 0.8815
+    },
+    "LOC": {
+      "tp": 1538,
+      "fp": 147,
+      "fn": 130,
+      "precision": 0.9128,
+      "recall": 0.9221,
+      "f1": 0.9174
+    }
+  },
+  "micro": {
+    "tp": 4527,
+    "fp": 743,
+    "fn": 419,
+    "precision": 0.859,
+    "recall": 0.9153,
+    "f1": 0.8863
+  },
+  "sensitivity_misc_collisions_not_penalised": {
+    "misc_colliding_fps": 213,
+    "micro": {
+      "tp": 4527,
+      "fp": 530,
+      "fn": 419,
+      "precision": 0.8952,
+      "recall": 0.9153,
+      "f1": 0.9051
+    }
+  },
+  "confidence_bands": {
+    "HIGH": {
+      "predicted": 5099,
+      "share": 0.9676,
+      "correct": 4478,
+      "precision": 0.8782
+    },
+    "AMBIGUOUS": {
+      "predicted": 125,
+      "share": 0.0237,
+      "correct": 37,
+      "precision": 0.296
+    },
+    "LOW": {
+      "predicted": 46,
+      "share": 0.0087,
+      "correct": 12,
+      "precision": 0.2609
+    }
+  },
+  "resolver_status": "not run: ANTHROPIC_API_KEY not set",
+  "timing": {
+    "model_load_s": 0.3,
+    "inference_s": 94.7,
+    "sentences_per_s": 36.47,
+    "batch_size": 32,
+    "device": "cpu"
+  },
+  "environment": {
+    "python": "3.11.15",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "transformers": "4.41.2",
+    "torch": "2.3.1"
+  },
+  "metric_policy": "Exact match of (char start, char end, label). Gold: BIO chunks of CoNLL ner_tags, PER->PERSON, ORG->ORG, LOC->LOC; MISC gold spans removed (policy A). Predicted MISC is dropped by the pipeline. Predicted PERSON/ORG/LOC spans that exactly match a removed gold MISC span count as FP (reported as misc_colliding_fps); policy B (sensitivity) does not penalise them."
+}
