@@ -76,8 +76,8 @@
   "resolver_status": "not run: ANTHROPIC_API_KEY not set",
   "timing": {
     "model_load_s": 0.3,
-    "inference_s": 94.7,
-    "sentences_per_s": 36.47,
+    "inference_s": 79.4,
+    "sentences_per_s": 43.51,
     "batch_size": 32,
     "device": "cpu"
   },

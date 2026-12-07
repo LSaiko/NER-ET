@@ -15,7 +15,9 @@ _LABEL_MAP = {"PER": "PERSON", "ORG": "ORG", "LOC": "LOC"}
 @lru_cache(maxsize=1)
 def _get_ner():
     from transformers import pipeline
-    return pipeline("ner", model="dslim/bert-base-NER", aggregation_strategy="simple")
+    # "first": one entity per word, label from its first subword. "simple" starts a
+    # new entity at every B- subword and fragments multi-token names (see MODEL_CARD.md).
+    return pipeline("ner", model="dslim/bert-base-NER", aggregation_strategy="first")
 
 
 @lru_cache(maxsize=1)
